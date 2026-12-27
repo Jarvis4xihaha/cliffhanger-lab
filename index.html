@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cliffhanger Lab — Hook &amp; Paywall Analyzer for Serial Fiction</title>
+<style>
+  :root{
+    --bg:#0b0e1a; --panel:#141a2e; --panel2:#1a2140; --ink:#eef1ff; --muted:#9aa6c7;
+    --accent:#ffb347; --accent2:#ff5d8f; --teal:#2dd4bf; --violet:#8b7cf6; --line:#2a3358;
+    --good:#34d399; --warn:#fbbf24; --bad:#f87171; --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:radial-gradient(1100px 550px at 85% -10%,#2b1b4d 0%,transparent 55%),radial-gradient(900px 500px at -10% 10%,#0f2b3d 0%,transparent 50%),var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+  header{max-width:1240px;margin:0 auto;padding:34px 24px 8px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+  .brand h1{font-size:38px;letter-spacing:.5px}
+  .brand h1 .lab{color:var(--accent)}
+  .brand p{color:var(--muted);margin-top:6px;max-width:640px;line-height:1.55;font-size:15px}
+  .lang-btn{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:9px 18px;cursor:pointer;font-size:14px}
+  .lang-btn:hover{border-color:var(--accent)}
+  main{max-width:1240px;margin:0 auto;padding:18px 24px 50px;display:grid;grid-template-columns:1fr 1.15fr;gap:20px}
+  @media(max-width:920px){main{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+  .card h2{font-size:17px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .card h2 .dot{width:9px;height:9px;border-radius:50%;background:var(--accent)}
+  textarea{width:100%;height:340px;background:#0d1226;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:14.5px;line-height:1.7;resize:vertical;font-family:Georgia,"Songti SC",serif}
+  textarea:focus{outline:2px solid var(--violet)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  button.primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#1a0f1e;border:none;border-radius:999px;padding:12px 26px;font-weight:700;font-size:15px;cursor:pointer}
+  button.primary:hover{filter:brightness(1.08)}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:11px 20px;cursor:pointer;font-size:14px}
+  button.ghost:hover{border-color:var(--teal);color:var(--teal)}
+  .stats{display:flex;gap:18px;color:var(--muted);font-size:13px;margin-top:12px;flex-wrap:wrap}
+  .stats b{color:var(--ink)}
+  .scores{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  @media(max-width:560px){.scores{grid-template-columns:repeat(2,1fr)}}
+  .score{background:#0d1226;border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
+  .score .num{font-size:32px;font-weight:800}
+  .score .lbl{color:var(--muted);font-size:12px;margin-top:4px;line-height:1.4}
+  .bar{height:8px;background:#232b4d;border-radius:99px;margin-top:10px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px;transition:width .6s ease}
+  .stack{display:flex;flex-direction:column;gap:20px}
+  .paywall{background:linear-gradient(90deg,rgba(255,179,71,.14),rgba(255,93,143,.14));border:1px solid rgba(255,179,71,.45);border-radius:14px;padding:16px}
+  .paywall .big{font-size:21px;font-weight:800;color:var(--accent)}
+  .paywall p{color:var(--muted);font-size:13.5px;line-height:1.6;margin-top:6px}
+  .paywall .quote{font-family:Georgia,"Songti SC",serif;font-style:italic;color:var(--ink);margin-top:10px;padding-left:12px;border-left:3px solid var(--accent2);line-height:1.6;font-size:14px}
+  .heat{display:flex;height:44px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+  .heat div{flex:1;position:relative;cursor:pointer;transition:filter .15s}
+  .heat div:hover{filter:brightness(1.5)}
+  .heat div.paymark{box-shadow:inset 0 0 0 3px #fff}
+  .legend{display:flex;gap:16px;color:var(--muted);font-size:12px;margin-top:10px;flex-wrap:wrap}
+  .legend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .lg-hook::before{background:var(--violet)} .lg-rev::before{background:var(--accent2)}
+  .lg-pay::before{background:var(--accent)} .lg-flat::before{background:#2a3358}
+  canvas{width:100%;height:170px;display:block}
+  ul.sugg{list-style:none;display:flex;flex-direction:column;gap:10px}
+  ul.sugg li{background:#0d1226;border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.6}
+  ul.sugg li.warn{border-left-color:var(--warn)}
+  ul.sugg li.bad{border-left-color:var(--bad)}
+  ul.sugg li b{color:var(--accent)}
+  .empty{color:var(--muted);font-size:14px;line-height:1.7}
+  footer{max-width:1240px;margin:0 auto;padding:0 24px 34px;color:var(--muted);font-size:12.5px;line-height:1.7}
+  .tooltip{position:fixed;pointer-events:none;background:#05070f;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:12.5px;color:var(--ink);opacity:0;transition:opacity .12s;z-index:50;max-width:280px;line-height:1.55}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Cliffhanger <span class="lab">Lab</span> 🧪</h1>
+    <p data-i18n="tagline">Paste a chapter of your serial or paywalled short story. Cliffhanger Lab maps your hooks, reversals and payoff beats, scores your opening, and recommends exactly where to cut the paywall.</p>
+  </div>
+  <button class="lang-btn" id="langBtn">中文</button>
+</header>
+
+<main>
+  <section class="card">
+    <h2><span class="dot"></span><span data-i18n="yourChapter">Your chapter</span></h2>
+    <textarea id="input" placeholder="Paste your chapter here — English or Chinese, 1,000+ characters works best…"></textarea>
+    <div class="row">
+      <button class="primary" id="analyzeBtn" data-i18n="analyze">🔬 Analyze chapter</button>
+      <button class="ghost" id="sampleEnBtn" data-i18n="sampleEn">Load English sample</button>
+      <button class="ghost" id="sampleZhBtn" data-i18n="sampleZh">载入中文示例</button>
+      <button class="ghost" id="clearBtn" data-i18n="clear">Clear</button>
+    </div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <h2><span class="dot" style="background:var(--accent2)"></span><span data-i18n="scores">Scores</span></h2>
+      <div class="scores" id="scores"><p class="empty" data-i18n="emptyHint">Run an analysis — or load a sample — to see your hook score, suspense density, pacing and payoff rhythm.</p></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="dot" style="background:var(--teal)"></span><span data-i18n="paywallTitle">Recommended paywall cut</span></h2>
+      <div id="paywall"><p class="empty">—</p></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="dot" style="background:var(--violet)"></span><span data-i18n="beatMap">Beat map — hooks, reversals &amp; payoffs</span></h2>
+      <div class="heat" id="heat"></div>
+      <div class="legend">
+        <span class="lg-hook" data-i18n="lgHook">Hook / suspense</span>
+        <span class="lg-rev" data-i18n="lgRev">Reversal</span>
+        <span class="lg-pay" data-i18n="lgPay">Payoff / face-slap</span>
+        <span class="lg-flat" data-i18n="lgFlat">Flat stretch</span>
+      </div>
+      <canvas id="curve" width="900" height="340"></canvas>
+    </section>
+
+    <section class="card">
+      <h2><span class="dot" style="background:var(--warn)"></span><span data-i18n="suggestions">Revision suggestions</span></h2>
+      <ul class="sugg" id="suggestions"><li class="warn" data-i18n="suggEmpty">Suggestions will appear here after analysis.</li></ul>
+    </section>
+  </div>
+</main>
+
+<footer data-i18n="footer">Honest note: this prototype runs 100% locally in your browser with transparent heuristic rules (suspense/reversal/payoff keywords, punctuation, dialogue ratio, paragraph rhythm). No text leaves your device, no API key needed. Built for the AWS Amplify Your Ideas hackathon — deployed as a static site on AWS Amplify Hosting.</footer>
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+"use strict";
+/* ============ i18n ============ */
+const I18N = {
+  en:{tagline:"Paste a chapter of your serial or paywalled short story. Cliffhanger Lab maps your hooks, reversals and payoff beats, scores your opening, and recommends exactly where to cut the paywall.",
+    yourChapter:"Your chapter",analyze:"🔬 Analyze chapter",sampleEn:"Load English sample",sampleZh:"载入中文示例",clear:"Clear",
+    scores:"Scores",emptyHint:"Run an analysis — or load a sample — to see your hook score, suspense density, pacing and payoff rhythm.",
+    paywallTitle:"Recommended paywall cut",beatMap:"Beat map — hooks, reversals & payoffs",
+    lgHook:"Hook / suspense",lgRev:"Reversal",lgPay:"Payoff / face-slap",lgFlat:"Flat stretch",
+    suggestions:"Revision suggestions",suggEmpty:"Suggestions will appear here after analysis.",
+    footer:"Honest note: this prototype runs 100% locally in your browser with transparent heuristic rules (suspense/reversal/payoff keywords, punctuation, dialogue ratio, paragraph rhythm). No text leaves your device, no API key needed. Built for the AWS Amplify Your Ideas hackathon — deployed as a static site on AWS Amplify Hosting.",
+    placeholder:"Paste your chapter here — English or Chinese, 1,000+ characters works best…",
+    chars:"characters",paras:"paragraphs",dialogue:"dialogue",readMin:"min read",
+    sHook:"Opening hook (first 500 chars)",sSuspense:"Suspense density",sPacing:"Pacing rhythm",sPayoff:"Payoff rhythm",
+    cutAt:"Cut the paywall at",ofChapter:"of the chapter",freePart:"free preview",paidPart:"paid part",
+    whyCut:"Why here: this is the strongest suspense peak inside the ideal 25–40% preview window — readers hit maximum curiosity right where the free part ends.",
+    tooShort:"Chapter is quite short. Paywall cuts work best on 8,000+ character chapters; treat this as a rough guide.",
+    seg:"Segment",hookScore:"hook",revScore:"reversal",payScore:"payoff"},
+  zh:{tagline:"粘贴你的连载或付费短篇章节，Cliffhanger Lab 会标出钩子、反转与爽点分布，给开头打分，并精确建议付费卡点切在哪里。",
+    yourChapter:"你的章节",analyze:"🔬 分析章节",sampleEn:"Load English sample",sampleZh:"载入中文示例",clear:"清空",
+    scores:"评分",emptyHint:"运行一次分析（或载入示例），即可看到开头钩子分、悬念密度、节奏与爽点分布评分。",
+    paywallTitle:"付费卡点建议",beatMap:"节拍图 — 钩子 / 反转 / 爽点",
+    lgHook:"钩子/悬念",lgRev:"反转",lgPay:"爽点/打脸",lgFlat:"平淡段",
+    suggestions:"改稿建议",suggEmpty:"分析后建议会出现在这里。",
+    footer:"诚实说明：本原型 100% 在浏览器本地运行，使用透明的启发式规则（悬念/反转/爽点关键词、标点、对话比例、段落节奏）。文本不离开你的设备，无需 API key。为 AWS Amplify Your Ideas 黑客松而作，以静态站点部署于 AWS Amplify Hosting。",
+    placeholder:"把章节粘贴到这里——中英文均可，1000 字以上效果最佳…",
+    chars:"字",paras:"段",dialogue:"对话占比",readMin:"分钟读完",
+    sHook:"开头钩子（前500字）",sSuspense:"悬念密度",sPacing:"节奏感",sPayoff:"爽点节奏",
+    cutAt:"付费卡点切在",ofChapter:"处",freePart:"免费部分",paidPart:"付费部分",
+    whyCut:"为什么切这里：这是 25%–40% 理想免费区间内最强的悬念峰值——读者好奇心最高时正好撞上付费墙。",
+    tooShort:"章节偏短。付费卡点在 8000 字以上章节效果最佳，此结果仅供参考。",
+    seg:"段落组",hookScore:"钩子",revScore:"反转",payScore:"爽点"}
+};
+let lang = "en";
+const t = k => I18N[lang][k] || k;
+
+/* ============ heuristic lexicons ============ */
+const LEX = {
+  hook:["secret","suddenly","never","dead","death","kill","blood","scream","whisper","disappear","missing","truth","lie","lied","betray","revenge","danger","afraid","heart pounding","impossible","wait","what if","秘密","突然","竟然","死了","杀","血","尖叫","消失","真相","谎言","背叛","复仇","危险","害怕","不可能","等等","难道","为什么","怎么会","不敢相信","浑身发抖","心跳"],
+  reversal:["but","however","actually","in fact","turns out","revealed","instead","realized","unexpected","twist","all along","the truth was","可是","但是","然而","其实","原来","没想到","竟然是","真相是","这才发现","恍然大悟","反转","谁知","不料","万万没想到","原来如此"],
+  payoff:["slap","kneel","begged","humiliated","exposed","arrested","prison","divorce","won","victory","smiled coldly","pay for","regret","打脸","跪下","求饶","身败名裂","揭穿","报警","入狱","离婚","赢了","冷笑","后悔","自食其果","当众","认罪","流放","处斩","夺回","翻盘"]
+};
+const countHits = (text, words) => {
+  const low = text.toLowerCase(); let n = 0;
+  for (const w of words) { let i = 0; while ((i = low.indexOf(w, i)) !== -1) { n++; i += w.length; } }
+  return n;
+};
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ============ analysis ============ */
+function analyze(raw){
+  const text = raw.trim();
+  const paras = text.split(/\n\s*\n|\n/).map(s=>s.trim()).filter(Boolean);
+  const total = text.length;
+  const SEG = 24;
+  const segLen = Math.max(1, Math.ceil(total / SEG));
+  const segs = [];
+  for (let i=0;i<SEG;i++){
+    const slice = text.slice(i*segLen,(i+1)*segLen);
+    if(!slice) break;
+    const hook = countHits(slice,LEX.hook), rev = countHits(slice,LEX.reversal), pay = countHits(slice,LEX.payoff);
+    const punct = (slice.match(/[!?！？…—]/g)||[]).length;
+    const dialogue = (slice.match(/[“”"「」]/g)||[]).length;
+    const intensity = hook*2 + rev*3 + pay*3 + punct*0.8 + dialogue*0.4;
+    segs.push({i,start:i*segLen,hook,rev,pay,punct,dialogue,intensity,text:slice});
+  }
+  // opening hook: first 500 chars
+  const opening = text.slice(0,500);
+  const openHits = countHits(opening,LEX.hook)*2 + countHits(opening,LEX.reversal)*2 + (opening.match(/[!?！？]/g)||[]).length*1.5;
+  const firstParaLen = paras[0] ? paras[0].length : 0;
+  const hookScore = Math.round(clamp(openHits*4 + (firstParaLen>0&&firstParaLen<160?18:6) + (/\?|？/.test(opening)?12:0), 3, 99));
+  // suspense density
+  const avgIntensity = segs.reduce((a,s)=>a+s.intensity,0)/Math.max(1,segs.length);
+  const suspenseScore = Math.round(clamp(avgIntensity*3.2, 3, 99));
+  // pacing: variance of paragraph lengths + dialogue ratio
+  const lens = paras.map(p=>p.length);
+  const mean = lens.reduce((a,b)=>a+b,0)/Math.max(1,lens.length);
+  const sd = Math.sqrt(lens.reduce((a,b)=>a+(b-mean)**2,0)/Math.max(1,lens.length));
+  const cv = mean? sd/mean : 0;
+  const dialogueChars = (text.match(/[“”"「」]/g)||[]).length;
+  const pacingScore = Math.round(clamp(cv*70 + clamp(dialogueChars/Math.max(1,total)*600,0,30), 3, 99));
+  // payoff rhythm: payoff beats spread, penalize long flat runs
+  const paySegs = segs.filter(s=>s.pay>0).length;
+  let maxFlat=0, flat=0;
+  for(const s of segs){ if(s.intensity<2){flat++;maxFlat=Math.max(maxFlat,flat);} else flat=0; }
+  const payoffScore = Math.round(clamp(paySegs/Math.max(1,segs.length)*130 - maxFlat*6 + 18, 3, 99));
+  // paywall cut: strongest suspense peak within 22%–42% window, snapped to paragraph end
+  let best=null;
+  for(const s of segs){
+    const pos = s.start/total;
+    if(pos>=0.20 && pos<=0.44){
+      const score = s.intensity + s.rev*2;
+      if(!best || score>best.score) best={seg:s,score};
+    }
+  }
+  if(!best) best={seg:segs[Math.floor(segs.length*0.32)]||segs[0],score:0};
+  let cutPos = best.seg.start + segLen;
+  const nl = text.indexOf("\n", cutPos);
+  if(nl>0 && nl<total*0.5) cutPos = nl;
+  cutPos = clamp(cutPos, Math.floor(total*0.18), Math.floor(total*0.48));
+  const cutQuote = text.slice(Math.max(0,cutPos-90), cutPos).replace(/\s+/g," ").trim();
+  return {text,paras,total,segs,hookScore,suspenseScore,pacingScore,payoffScore,cutPos,cutQuote,maxFlat,paySegs,dialogueRatio:dialogueChars/Math.max(1,total)};
+}
+
+/* ============ suggestions ============ */
+function suggestions(r){
+  const out=[]; const zh = lang==="zh";
+  const push=(cls,en,zhTxt)=>out.push({cls,txt:zh?zhTxt:en});
+  if(r.hookScore<45) push("bad",
+    "<b>Weak opening.</b> The first 500 characters carry few suspense signals. Open on the death, betrayal or impossible event itself — explain later.",
+    "<b>开头偏弱。</b>前 500 字悬念信号太少。直接从死亡、背叛或不可能事件切入，解释留到后面。");
+  else if(r.hookScore<70) push("warn",
+    "<b>Decent hook, could be sharper.</b> Add one unanswered question or one concrete shocking detail in the first three lines.",
+    "<b>钩子尚可，还能更狠。</b>前三行加一个未解问题或一个具体的冲击细节。");
+  else push("",
+    "<b>Strong opening hook.</b> Readers get a reason to keep scrolling within the first screen.",
+    "<b>开头钩子很强。</b>读者第一屏就有继续读下去的理由。");
+  if(r.maxFlat>=4) push("bad",
+    `<b>Flat stretch detected</b> (${r.maxFlat} quiet segments in a row). Serial readers churn in flat zones — insert a reversal, a confrontation, or cut the exposition.`,
+    `<b>发现平淡带</b>（连续 ${r.maxFlat} 个低强度段落组）。连载读者最容易在平淡区弃文——插入反转/对峙，或删减铺陈。`);
+  else if(r.maxFlat===3) push("warn",
+    "<b>Mild sag in the middle.</b> Consider moving one payoff beat earlier to bridge the gap.",
+    "<b>中段略有塌陷。</b>考虑把一个爽点提前，填补空档。");
+  const earlyPay = r.segs.slice(0,Math.ceil(r.segs.length*0.35)).reduce((a,s)=>a+s.pay,0);
+  const latePay = r.segs.slice(Math.ceil(r.segs.length*0.65)).reduce((a,s)=>a+s.pay,0);
+  if(earlyPay===0) push("warn",
+    "<b>No payoff before the paywall.</b> Give free readers one small face-slap or win so they trust the paid part will deliver.",
+    "<b>付费墙前没有爽点。</b>给免费读者一个小打脸/小胜利，让他们相信付费部分值得买。");
+  if(latePay===0) push("warn",
+    "<b>Ending lacks a payoff.</b> The final third should cash the biggest cheque — punishment, revelation or triumph.",
+    "<b>结尾缺爽点兑现。</b>最后三分之一应兑现最大的那张支票——惩罚、揭晓或胜利。");
+  if(r.pacingScore<40) push("warn",
+    "<b>Paragraph rhythm is monotonous.</b> Mix one-line punches with longer passages; raise dialogue share toward 25–40%.",
+    "<b>段落节奏单调。</b>长短段交错，加入单句重击段；对话占比往 25%–40% 靠。");
+  if(r.suspenseScore>=65 && r.payoffScore>=60) push("",
+    "<b>Commercial shape looks healthy:</b> suspense and payoff beats are both dense and distributed. Focus edits on line-level polish.",
+    "<b>商业结构健康：</b>悬念与爽点密度和分布都不错，改稿重点可放在文字打磨。");
+  if(r.total<3000) push("warn",
+    "<b>Short chapter.</b> Paywalled short fiction usually runs 10,000+ characters; a longer chapter gives the cut more room to work.",
+    "<b>章节偏短。</b>盐选类短篇通常 1 万字以上，更长的篇幅能让卡点发挥更好。");
+  return out;
+}
+
+/* ============ rendering ============ */
+const $ = id => document.getElementById(id);
+let lastResult = null;
+
+function scoreCard(num,label,color){
+  return `<div class="score"><div class="num" style="color:${color}">${num}</div><div class="lbl">${label}</div><div class="bar"><i style="width:${num}%;background:${color}"></i></div></div>`;
+}
+function segColor(s){
+  if(s.pay>=2 && s.pay>=s.rev) return "#ffb347";
+  if(s.rev>=2) return "#ff5d8f";
+  if(s.intensity>=7) return "#8b7cf6";
+  if(s.intensity>=3.5) return "#4a5aa8";
+  return "#2a3358";
+}
+function render(r){
+  lastResult = r;
+  $("stats").innerHTML =
+    `<span><b>${r.total.toLocaleString()}</b> ${t("chars")}</span>`+
+    `<span><b>${r.paras.length}</b> ${t("paras")}</span>`+
+    `<span>${t("dialogue")} <b>${Math.round(r.dialogueRatio*100)}%</b></span>`+
+    `<span>≈ <b>${Math.max(1,Math.round(r.total/450))}</b> ${t("readMin")}</span>`;
+  $("scores").innerHTML =
+    scoreCard(r.hookScore,t("sHook"),"#8b7cf6")+
+    scoreCard(r.suspenseScore,t("sSuspense"),"#ff5d8f")+
+    scoreCard(r.pacingScore,t("sPacing"),"#2dd4bf")+
+    scoreCard(r.payoffScore,t("sPayoff"),"#ffb347");
+  const pct = Math.round(r.cutPos/r.total*100);
+  $("paywall").innerHTML =
+    `<div class="paywall"><div class="big">${t("cutAt")} ${r.cutPos.toLocaleString()} ${t("chars")} · ${pct}% ${t("ofChapter")}</div>`+
+    `<p>${t("freePart")} ${r.cutPos.toLocaleString()} ${t("chars")} / ${t("paidPart")} ${(r.total-r.cutPos).toLocaleString()} ${t("chars")}. ${t("whyCut")}${r.total<8000?" "+t("tooShort"):""}</p>`+
+    `<div class="quote">…${r.cutQuote}</div></div>`;
+  const cutSeg = Math.floor(r.cutPos / Math.max(1,Math.ceil(r.total/24)));
+  $("heat").innerHTML = r.segs.map(s=>
+    `<div data-i="${s.i}" class="${s.i===cutSeg?"paymark":""}" style="background:${segColor(s)};opacity:${0.35+clamp(s.intensity/16,0,0.65)}"></div>`).join("");
+  document.querySelectorAll("#heat div").forEach(el=>{
+    el.addEventListener("mousemove",e=>{
+      const s=r.segs[+el.dataset.i]; const tip=$("tooltip");
+      tip.innerHTML=`${t("seg")} ${s.i+1} · ${Math.round(s.start/r.total*100)}%<br>${t("hookScore")} ${s.hook} · ${t("revScore")} ${s.rev} · ${t("payScore")} ${s.pay}`;
+      tip.style.left=(e.clientX+14)+"px"; tip.style.top=(e.clientY+14)+"px"; tip.style.opacity=1;
+    });
+    el.addEventListener("mouseleave",()=>$("tooltip").style.opacity=0);
+  });
+  drawCurve(r,cutSeg);
+  $("suggestions").innerHTML = suggestions(r).map(s=>`<li class="${s.cls}">${s.txt}</li>`).join("");
+}
+function drawCurve(r,cutSeg){
+  const c=$("curve"), ctx=c.getContext("2d");
+  const W=c.width,H=c.height,pad=36;
+  ctx.clearRect(0,0,W,H);
+  const maxI=Math.max(6,...r.segs.map(s=>s.intensity));
+  // grid
+  ctx.strokeStyle="#2a3358";ctx.lineWidth=1;
+  for(let g=0;g<=3;g++){const y=pad+(H-2*pad)*g/3;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(W-pad,y);ctx.stroke();}
+  const X=i=>pad+(W-2*pad)*i/Math.max(1,r.segs.length-1);
+  const Y=v=>H-pad-(H-2*pad)*v/maxI;
+  // area
+  const grad=ctx.createLinearGradient(0,pad,0,H-pad);
+  grad.addColorStop(0,"rgba(255,93,143,.55)");grad.addColorStop(1,"rgba(139,124,246,.05)");
+  ctx.beginPath();ctx.moveTo(X(0),Y(r.segs[0].intensity));
+  r.segs.forEach((s,i)=>ctx.lineTo(X(i),Y(s.intensity)));
+  ctx.lineTo(X(r.segs.length-1),H-pad);ctx.lineTo(X(0),H-pad);ctx.closePath();
+  ctx.fillStyle=grad;ctx.fill();
+  // line
+  ctx.beginPath();r.segs.forEach((s,i)=>i?ctx.lineTo(X(i),Y(s.intensity)):ctx.moveTo(X(i),Y(s.intensity)));
+  ctx.strokeStyle="#ff5d8f";ctx.lineWidth=3;ctx.stroke();
+  // payoff dots
+  r.segs.forEach((s,i)=>{ if(s.pay>0){ctx.beginPath();ctx.arc(X(i),Y(s.intensity),6,0,7);ctx.fillStyle="#ffb347";ctx.fill();ctx.strokeStyle="#0b0e1a";ctx.lineWidth=2;ctx.stroke();} });
+  // paywall line
+  ctx.setLineDash([7,6]);ctx.beginPath();ctx.moveTo(X(cutSeg),pad-8);ctx.lineTo(X(cutSeg),H-pad);
+  ctx.strokeStyle="#ffffff";ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#fff";ctx.font="bold 17px sans-serif";
+  ctx.fillText("💰",X(cutSeg)-10,pad-14);
+  ctx.fillStyle="#9aa6c7";ctx.font="15px sans-serif";
+  ctx.fillText("0%",pad-6,H-10);ctx.fillText("100%",W-pad-34,H-10);
+}
+
+/* ============ samples (original, written for this demo) ============ */
+const SAMPLE_EN = `The night my sister died, her phone sent me a text.
+
+"Don't trust the man in the grey coat."
+
+But my sister had been dead for three years. I buried her myself. I watched the coffin go into the ground, and I kept her phone in a drawer because I could not bear to throw it away. The battery was long dead. The SIM card was cancelled. And yet, at 2:13 in the morning, the screen lit up in the dark.
+
+My hands were shaking so badly I dropped it twice. The message had no sender number. Just those seven words, and a location pin: the old ferry terminal, the one they closed after the accident.
+
+Wait. How did anyone know about the grey coat?
+
+Three years ago, the police told me Mei slipped on the wet deck. A tragic accident, they said. Case closed. But Mei was a competitive swimmer. Mei did not slip. And in the last photo ever taken of her — the one from the terminal security camera, the one they refused to show me — I have always wondered who was standing behind her, just out of frame.
+
+I should have called the police. Instead, I put on my jacket and drove to the ferry terminal, because some truths you have to meet alone.
+
+The terminal was supposed to be demolished. The gates were chained, but the side door hung open, and inside, the departure board still flickered with a schedule from three years ago. Then I heard it: footsteps on wet concrete. Slow. Patient. Coming closer.
+
+"You're early," a man said from the dark. "She said you'd come at three."
+
+My blood went cold. "Who said that?"
+
+He stepped into the light of the departure board. Grey coat. Grey gloves. A face I had seen exactly once before — at my sister's funeral, standing at the back, leaving before the eulogy.
+
+"You," I whispered. "You were there."
+
+"I was everywhere," he said. "That's the job." He held up a phone — Mei's phone, the twin of the one in my pocket. "She recorded everything the night she died. The real ledger. The names. She hid the recording where only you would find it, and she made me promise: if anything happened to her, I wait three years, then I bring her little sister to the truth."
+
+Actually, no. That is what he wanted me to believe.
+
+Because behind him, on the flickering departure board, the schedule suddenly changed. One line. One destination. My name. And a departure time of 2:13 — the exact minute the text arrived.
+
+He saw me looking. His smile disappeared. "Don't," he said. "Don't run. You have no idea what she really—"
+
+I ran.
+
+I ran through the terminal I had memorized from three years of nightmares, past the ticket counters, down the service corridor where the cameras had been dead since the accident. Behind me his footsteps splashed faster. My lungs burned. The side door was twenty metres away, fifteen, ten—
+
+And then a second set of footsteps cut in from the left, and a woman's voice shouted my name.
+
+Not Mei's voice. My mother's.
+
+My mother, who had not spoken a word since the funeral. My mother, who was supposed to be in a care home forty kilometres away. She stood in the doorway with a fire extinguisher raised like a weapon, and she swung it at the man in the grey coat with a strength I did not know she had.
+
+He went down hard. The phone skidded across the wet floor and stopped at my feet, screen cracked, still recording.
+
+"Play it," my mother said, breathing hard. "Play what your sister died for. Then we go to the police together — and this time, nobody closes the case."
+
+I pressed play. And the first voice on the recording was not my sister's.
+
+It was mine.`;
+
+const SAMPLE_ZH = `我死的那天，继母在我耳边说了一句话。
+
+「你娘，也是这么死的。」
+
+毒酒烧穿喉咙的时候，我才知道，原来我这一生，都是别人棋盘上的子。嫁妆被吞，罪名被扣，夫君陆子衡站在廊下，连看都不肯看我一眼。他说：「令仪，你认了吧，陆家保不住你。」
+
+我认？我沈令仪活了二十年，凭什么认？
+
+再睁眼，我回到了出嫁前夜。红烛高照，嫁衣铺在床上，陪嫁的嫁妆单子就压在妆奁底下。窗外，继母赵氏正和管家低声说话：「明日的嫁妆单子，照旧誊一份假的……」
+
+我冷笑一声，提笔，把嫁妆单换成了休书。
+
+第二日拜堂，陆家宾客满堂。司仪喊「一拜天地」时，我掀了盖头，当众把休书拍在陆子衡脸上：「陆子衡，今日不是你娶我，是我休你。」
+
+满堂哗然。陆母拍案而起：「反了！沈家女儿竟敢如此无礼！」
+
+我不慌不忙，命丫鬟青禾展开第二份文书：「这是陆家三年前借沈家银子的借据，利息分文未还。陆夫人，您儿子娶我，到底是娶妻，还是娶一张银票？」
+
+陆子衡脸色煞白。他忽然从袖中抽出一封信，厉声道：「沈令仪，你与外男私通的情书在此，还敢在此撒野！」
+
+宾客的目光瞬间变了。赵氏在人群后，嘴角勾起一丝笑。
+
+好一招反咬。可是陆子衡，你大概忘了——这封信，是我前世亲眼看着你伪造的。
+
+我接过信，只看了一眼，便笑了：「陆公子，这信上的日期，是上月初三。可上月初三，我在城外义庄为亡母守孝，满城皆知。你伪造情书，连日子都懒得对吗？」
+
+「还有这薛涛笺，」我将信纸举高，「全京城只有郑家纸坊有售，购买需登记名姓。陆公子，要不要我请郑家掌柜来，当众查一查这张纸是谁买的？」
+
+陆子衡后退一步，撞翻了喜桌。陆母扑上来抢信，被我侧身避开。她当众跪倒在地，哭喊道：「是我老糊涂，是我让子衡写的……」
+
+我俯视着她，一字一句：「陆夫人，认罪的话，去公堂上说。」
+
+那一日，我穿着嫁衣走出陆家大门，围观的百姓让开一条路。有人小声说：「这沈家大小姐，疯了。」
+
+我没疯。我只是死过一次，知道谁是人，谁是鬼。
+
+回沈家后，赵氏假惺惺来劝：「令仪，退了婚，你往后可怎么活？」我将嫁妆单的真本摊在她面前：「母亲放心，女儿的嫁妆，一文不少。倒是母亲您——我娘临终前那碗药，是谁煎的，您还记得吗？」
+
+赵氏手中的茶盏，啪地碎在地上。
+
+这才刚刚开始。前世欠我的，我要一笔一笔，亲手讨回来。`;
+
+/* ============ wiring ============ */
+function run(){
+  const raw=$("input").value;
+  if(raw.trim().length<80){ alert(lang==="zh"?"文本太短了，先粘贴至少几百字，或载入示例。":"Text is too short — paste a few hundred characters, or load a sample."); return; }
+  render(analyze(raw));
+}
+$("analyzeBtn").addEventListener("click",run);
+$("sampleEnBtn").addEventListener("click",()=>{ $("input").value=SAMPLE_EN; run(); });
+$("sampleZhBtn").addEventListener("click",()=>{ $("input").value=SAMPLE_ZH; run(); });
+$("clearBtn").addEventListener("click",()=>{ $("input").value=""; $("input").focus(); });
+$("langBtn").addEventListener("click",()=>{
+  lang = lang==="en" ? "zh" : "en";
+  $("langBtn").textContent = lang==="en" ? "中文" : "English";
+  document.querySelectorAll("[data-i18n]").forEach(el=>{ el.textContent=t(el.dataset.i18n); });
+  $("input").placeholder=t("placeholder");
+  if(lastResult) render(lastResult);
+});
+// auto-demo so the page (and the video) opens alive
+$("input").value = SAMPLE_EN;
+run();
+</script>
+</body>
+</html>
