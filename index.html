@@ -156,9 +156,9 @@ const t = k => I18N[lang][k] || k;
 
 /* ============ heuristic lexicons ============ */
 const LEX = {
-  hook:["secret","suddenly","never","dead","death","kill","blood","scream","whisper","disappear","missing","truth","lie","lied","betray","revenge","danger","afraid","heart pounding","impossible","wait","what if","秘密","突然","竟然","死了","杀","血","尖叫","消失","真相","谎言","背叛","复仇","危险","害怕","不可能","等等","难道","为什么","怎么会","不敢相信","浑身发抖","心跳"],
+  hook:["secret","suddenly","died","buried","funeral","poison","murdered","ghost","warning","trapped","locked","blackmail","affair","curse","never","dead","death","kill","blood","scream","whisper","disappear","missing","truth","lie","lied","betray","revenge","danger","afraid","heart pounding","impossible","wait","what if","秘密","突然","竟然","死了","杀","血","尖叫","消失","真相","谎言","背叛","复仇","危险","害怕","不可能","等等","难道","为什么","怎么会","不敢相信","浑身发抖","心跳"],
   reversal:["but","however","actually","in fact","turns out","revealed","instead","realized","unexpected","twist","all along","the truth was","可是","但是","然而","其实","原来","没想到","竟然是","真相是","这才发现","恍然大悟","反转","谁知","不料","万万没想到","原来如此"],
-  payoff:["slap","kneel","begged","humiliated","exposed","arrested","prison","divorce","won","victory","smiled coldly","pay for","regret","打脸","跪下","求饶","身败名裂","揭穿","报警","入狱","离婚","赢了","冷笑","后悔","自食其果","当众","认罪","流放","处斩","夺回","翻盘"]
+  payoff:["slap","kneel","confessed","admitted","apologized","surrendered","defeated","justice","evidence","finally","at last","cheered","applauded","went down","跪倒","哗然","脸色煞白","讨回来","begged","humiliated","exposed","arrested","prison","divorce","won","victory","smiled coldly","pay for","regret","打脸","跪下","求饶","身败名裂","揭穿","报警","入狱","离婚","赢了","冷笑","后悔","自食其果","当众","认罪","流放","处斩","夺回","翻盘"]
 };
 const countHits = (text, words) => {
   const low = text.toLowerCase(); let n = 0;
@@ -191,7 +191,8 @@ function analyze(raw){
   const hookScore = Math.round(clamp(openHits*4 + (firstParaLen>0&&firstParaLen<160?18:6) + (/\?|？/.test(opening)?12:0), 3, 99));
   // suspense density
   const avgIntensity = segs.reduce((a,s)=>a+s.intensity,0)/Math.max(1,segs.length);
-  const suspenseScore = Math.round(clamp(avgIntensity*3.2, 3, 99));
+  const peakIntensity = segs.reduce((a,s)=>Math.max(a,s.intensity),0);
+  const suspenseScore = Math.round(clamp(avgIntensity*15 + peakIntensity*1.8, 3, 97));
   // pacing: variance of paragraph lengths + dialogue ratio
   const lens = paras.map(p=>p.length);
   const mean = lens.reduce((a,b)=>a+b,0)/Math.max(1,lens.length);
@@ -202,8 +203,8 @@ function analyze(raw){
   // payoff rhythm: payoff beats spread, penalize long flat runs
   const paySegs = segs.filter(s=>s.pay>0).length;
   let maxFlat=0, flat=0;
-  for(const s of segs){ if(s.intensity<2){flat++;maxFlat=Math.max(maxFlat,flat);} else flat=0; }
-  const payoffScore = Math.round(clamp(paySegs/Math.max(1,segs.length)*130 - maxFlat*6 + 18, 3, 99));
+  for(const s of segs){ if(s.intensity<1.2){flat++;maxFlat=Math.max(maxFlat,flat);} else flat=0; }
+  const payoffScore = Math.round(clamp(24 + 55*Math.sqrt(paySegs/Math.max(1,segs.length)) - maxFlat*4, 3, 97));
   // paywall cut: strongest suspense peak within 22%–42% window, snapped to paragraph end
   let best=null;
   for(const s of segs){
@@ -218,7 +219,11 @@ function analyze(raw){
   const nl = text.indexOf("\n", cutPos);
   if(nl>0 && nl<total*0.5) cutPos = nl;
   cutPos = clamp(cutPos, Math.floor(total*0.18), Math.floor(total*0.48));
-  const cutQuote = text.slice(Math.max(0,cutPos-90), cutPos).replace(/\s+/g," ").trim();
+  let quoteStart = Math.max(0,cutPos-320);
+  const sentBreak = Math.max(text.lastIndexOf("\n",cutPos-1), text.lastIndexOf(". ",cutPos-1), text.lastIndexOf("。",cutPos-1));
+  if(sentBreak>=quoteStart && cutPos-sentBreak>=40) quoteStart = sentBreak+1; else { const sp=text.indexOf(" ",quoteStart); if(sp>0 && sp<cutPos-40) quoteStart=sp+1; }
+  if(cutPos-quoteStart>200) quoteStart = cutPos-200;
+  const cutQuote = text.slice(quoteStart, cutPos).replace(/\s+/g," ").trim();
   return {text,paras,total,segs,hookScore,suspenseScore,pacingScore,payoffScore,cutPos,cutQuote,maxFlat,paySegs,dialogueRatio:dialogueChars/Math.max(1,total)};
 }
 
@@ -252,7 +257,7 @@ function suggestions(r){
   if(r.pacingScore<40) push("warn",
     "<b>Paragraph rhythm is monotonous.</b> Mix one-line punches with longer passages; raise dialogue share toward 25–40%.",
     "<b>段落节奏单调。</b>长短段交错，加入单句重击段；对话占比往 25%–40% 靠。");
-  if(r.suspenseScore>=65 && r.payoffScore>=60) push("",
+  if(r.suspenseScore>=50 && r.payoffScore>=45) push("",
     "<b>Commercial shape looks healthy:</b> suspense and payoff beats are both dense and distributed. Focus edits on line-level polish.",
     "<b>商业结构健康：</b>悬念与爽点密度和分布都不错，改稿重点可放在文字打磨。");
   if(r.total<3000) push("warn",
